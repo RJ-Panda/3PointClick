@@ -65,24 +65,32 @@ class TouchEventParser(
                 val newX = event.getX(actionIndex)
                 val newY = event.getY(actionIndex)
 
-                // 1. If pointer was lifted during repositioning/clutching, this new finger reclaims the pointer!
+                // 1. If pointer was lifted during repositioning/clutching, this new finger reclaims the pointer
+                // only if it lands on the valid side of any currently held click(s).
                 if (pointerId == -1) {
-                    pointerId = newId
-                    visualPointerId = newId
-                    lastPointerX = newX
-                    lastPointerY = newY
-                    state = TouchState.TRACKING
+                    if (isValidPointerPosition(event, newX)) {
+                        pointerId = newId
+                        visualPointerId = newId
+                        lastPointerX = newX
+                        lastPointerY = newY
+                        state = TouchState.TRACKING
+                    }
                     return
                 }
 
                 val pointerIdx = event.findPointerIndex(pointerId)
                 if (pointerIdx == -1) {
-                    // Pointer lost, promote this finger to pointer
-                    pointerId = newId
-                    visualPointerId = newId
-                    lastPointerX = newX
-                    lastPointerY = newY
-                    state = TouchState.TRACKING
+                    // Pointer lost, promote this finger to pointer only if position is valid
+                    if (isValidPointerPosition(event, newX)) {
+                        pointerId = newId
+                        visualPointerId = newId
+                        lastPointerX = newX
+                        lastPointerY = newY
+                        state = TouchState.TRACKING
+                    } else {
+                        pointerId = -1
+                        visualPointerId = -1
+                    }
                     return
                 }
 
@@ -188,6 +196,15 @@ class TouchEventParser(
                 resetState()
             }
         }
+    }
+
+    private fun isValidPointerPosition(event: MotionEvent, x: Float): Boolean {
+        val leftIdx = if (leftClickFingerId != -1) event.findPointerIndex(leftClickFingerId) else -1
+        val rightIdx = if (rightClickFingerId != -1) event.findPointerIndex(rightClickFingerId) else -1
+
+        val validLeft = leftIdx == -1 || x > event.getX(leftIdx)
+        val validRight = rightIdx == -1 || x < event.getX(rightIdx)
+        return validLeft && validRight
     }
 
     private fun resetState() {
