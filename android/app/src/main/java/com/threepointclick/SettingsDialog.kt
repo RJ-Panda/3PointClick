@@ -20,7 +20,8 @@ class SettingsDialog(
         vScrollRight: Boolean,
         enableHScroll: Boolean,
         hScrollBottom: Boolean,
-        enableMiddleClick: Boolean
+        enableMiddleClick: Boolean,
+        reticleStyle: Int
     ) -> Unit
 ) : AppCompatDialog(context) {
 
@@ -35,16 +36,18 @@ class SettingsDialog(
         const val KEY_ENABLE_H_SCROLL = "enable_h_scroll"
         const val KEY_H_SCROLL_BOTTOM = "h_scroll_bottom"
         const val KEY_ENABLE_MIDDLE_CLICK = "enable_middle_click"
+        const val KEY_RETICLE_STYLE = "reticle_style"
 
         const val DEFAULT_SPEED = 1.5f
         const val DEFAULT_HOST = "127.0.0.1"
         const val DEFAULT_PORT = 8888
 
         const val DEFAULT_ENABLE_V_SCROLL = false
-        const val DEFAULT_V_SCROLL_RIGHT = true // Right side by default
+        const val DEFAULT_V_SCROLL_RIGHT = true
         const val DEFAULT_ENABLE_H_SCROLL = false
-        const val DEFAULT_H_SCROLL_BOTTOM = true // Bottom by default
+        const val DEFAULT_H_SCROLL_BOTTOM = true
         const val DEFAULT_ENABLE_MIDDLE_CLICK = true
+        const val DEFAULT_RETICLE_STYLE = TouchSurface.STYLE_CLASSIC
     }
 
     private val prefs: SharedPreferences =
@@ -115,6 +118,45 @@ class SettingsDialog(
                 setPadding(0, 12, 0, 12)
             }
         }
+
+        addDivider()
+
+        // --- SECTION: POINTER VISUAL STYLE ---
+        val reticleSectionHeader = TextView(context).apply {
+            text = "POINTER VISUAL STYLE"
+            setTextColor(0xFF90CAF9.toInt())
+            textSize = 12f
+            setTypeface(null, Typeface.BOLD)
+            setPadding(0, 0, 0, 10)
+        }
+        layout.addView(reticleSectionHeader)
+
+        val currentReticleStyle = prefs.getInt(KEY_RETICLE_STYLE, DEFAULT_RETICLE_STYLE)
+
+        val styleOptions = listOf(
+            Pair("Classic Circles (Original)", TouchSurface.STYLE_CLASSIC),
+            Pair("Split Tactical Scope (Option 1)", TouchSurface.STYLE_TACTICAL_SCOPE),
+            Pair("Cyber HUD (Option 2)", TouchSurface.STYLE_CYBER_HUD),
+            Pair("Minimalist Aura (Option 3)", TouchSurface.STYLE_MINIMAL_AURA),
+            Pair("Flight Cockpit (Option 5)", TouchSurface.STYLE_FLIGHT_COCKPIT)
+        )
+
+        val rgReticle = RadioGroup(context).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+
+        styleOptions.forEach { (label, styleVal) ->
+            val rb = RadioButton(context).apply {
+                id = 2000 + styleVal
+                text = label
+                setTextColor(0xFFECEFF1.toInt())
+                textSize = 13.5f
+                setPadding(12, 6, 12, 6)
+                isChecked = (styleVal == currentReticleStyle)
+            }
+            rgReticle.addView(rb)
+        }
+        layout.addView(rgReticle)
 
         addDivider()
 
@@ -240,10 +282,13 @@ class SettingsDialog(
                 val hostVal = editHost.text.toString().trim().ifEmpty { DEFAULT_HOST }
 
                 val finalVScroll = swVScroll.isChecked
-                val finalVRight = !swVLeft.isChecked // Checked = Left, Unchecked = Right
+                val finalVRight = !swVLeft.isChecked
                 val finalHScroll = swHScroll.isChecked
-                val finalHBottom = !swHTop.isChecked // Checked = Top, Unchecked = Bottom
+                val finalHBottom = !swHTop.isChecked
                 val finalMiddle = swMiddleClick.isChecked
+
+                val checkedRadioId = rgReticle.checkedRadioButtonId
+                val finalReticleStyle = if (checkedRadioId >= 2000) checkedRadioId - 2000 else DEFAULT_RETICLE_STYLE
 
                 prefs.edit()
                     .putFloat(KEY_SPEED, currentSpeed)
@@ -254,9 +299,10 @@ class SettingsDialog(
                     .putBoolean(KEY_ENABLE_H_SCROLL, finalHScroll)
                     .putBoolean(KEY_H_SCROLL_BOTTOM, finalHBottom)
                     .putBoolean(KEY_ENABLE_MIDDLE_CLICK, finalMiddle)
+                    .putInt(KEY_RETICLE_STYLE, finalReticleStyle)
                     .apply()
 
-                onSaved(currentSpeed, hostVal, portVal, finalVScroll, finalVRight, finalHScroll, finalHBottom, finalMiddle)
+                onSaved(currentSpeed, hostVal, portVal, finalVScroll, finalVRight, finalHScroll, finalHBottom, finalMiddle, finalReticleStyle)
                 dismiss()
             }
         }

@@ -72,10 +72,12 @@ class MainActivity : AppCompatActivity(), EventSender.ConnectionListener {
         val hScrollEnabled = prefs.getBoolean(SettingsDialog.KEY_ENABLE_H_SCROLL, SettingsDialog.DEFAULT_ENABLE_H_SCROLL)
         val hScrollBottom = prefs.getBoolean(SettingsDialog.KEY_H_SCROLL_BOTTOM, SettingsDialog.DEFAULT_H_SCROLL_BOTTOM)
         val middleClickEnabled = prefs.getBoolean(SettingsDialog.KEY_ENABLE_MIDDLE_CLICK, SettingsDialog.DEFAULT_ENABLE_MIDDLE_CLICK)
+        val initialReticleStyle = prefs.getInt(SettingsDialog.KEY_RETICLE_STYLE, SettingsDialog.DEFAULT_RETICLE_STYLE)
 
         eventSender = EventSender(host = initialHost, port = initialPort, listener = this)
         touchParser = TouchEventParser(sender = eventSender, speedMultiplier = initialSpeed)
         touchSurface.eventParser = touchParser
+        touchSurface.reticleStyle = initialReticleStyle
 
         // Setup scroll & middle-click listeners
         vScrollBar.onScrollListener = { dy ->
@@ -122,16 +124,21 @@ class MainActivity : AppCompatActivity(), EventSender.ConnectionListener {
         hScrollBottom: Boolean,
         enableMiddleClick: Boolean
     ) {
-        // Vertical Scroll Container
+        // Vertical Scroll Container (Edge-to-Edge hit-box)
         vScrollContainer.visibility = if (enableVScroll) View.VISIBLE else View.GONE
+        vScrollBar.isRightSide = vScrollRight
+        middleClickBtn.isRightSide = vScrollRight
+
         val vLp = vScrollContainer.layoutParams as FrameLayout.LayoutParams
         vLp.gravity = if (vScrollRight) (Gravity.END or Gravity.CENTER_VERTICAL) else (Gravity.START or Gravity.CENTER_VERTICAL)
         vScrollContainer.layoutParams = vLp
         vScrollContainer.requestLayout()
         middleClickBtn.visibility = if (enableMiddleClick) View.VISIBLE else View.GONE
 
-        // Horizontal Scroll Bar
+        // Horizontal Scroll Bar (Edge-to-Edge hit-box)
         hScrollBar.visibility = if (enableHScroll) View.VISIBLE else View.GONE
+        hScrollBar.isBottom = hScrollBottom
+
         val hLp = hScrollBar.layoutParams as FrameLayout.LayoutParams
         hLp.gravity = if (hScrollBottom) (Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL) else (Gravity.TOP or Gravity.CENTER_HORIZONTAL)
         hScrollBar.layoutParams = hLp
@@ -139,8 +146,10 @@ class MainActivity : AppCompatActivity(), EventSender.ConnectionListener {
     }
 
     private fun showSettings() {
-        SettingsDialog(this) { newSpeed, newHost, newPort, enableV, vRight, enableH, hBottom, enableMiddle ->
+        SettingsDialog(this) { newSpeed, newHost, newPort, enableV, vRight, enableH, hBottom, enableMiddle, newReticleStyle ->
             touchParser.speedMultiplier = newSpeed
+            touchSurface.reticleStyle = newReticleStyle
+            touchSurface.invalidate()
             eventSender.updateConfig(newHost, newPort)
             applyScrollbarSettings(enableV, vRight, enableH, hBottom, enableMiddle)
         }.show()

@@ -26,8 +26,10 @@ class TouchEventParser(
     val isLeftHeld: Boolean get() = leftClickFingerId != -1
     val isRightHeld: Boolean get() = rightClickFingerId != -1
 
-    private var lastPointerX: Float = 0f
-    private var lastPointerY: Float = 0f
+    var lastPointerX: Float = 0f
+        private set
+    var lastPointerY: Float = 0f
+        private set
     private var pointerDownTime: Long = 0L
 
     // Public finger roles for visual feedback
@@ -44,7 +46,7 @@ class TouchEventParser(
 
         when (action) {
             MotionEvent.ACTION_DOWN -> {
-                // First finger down becomes the pointer
+                // First finger touching down on the screen
                 val id = event.getPointerId(0)
                 pointerId = id
                 visualPointerId = id
@@ -61,6 +63,17 @@ class TouchEventParser(
             MotionEvent.ACTION_POINTER_DOWN -> {
                 val newId = event.getPointerId(actionIndex)
                 val newX = event.getX(actionIndex)
+                val newY = event.getY(actionIndex)
+
+                // 1. If pointer was lifted during repositioning/clutching, this new finger reclaims the pointer!
+                if (pointerId == -1) {
+                    pointerId = newId
+                    visualPointerId = newId
+                    lastPointerX = newX
+                    lastPointerY = newY
+                    state = TouchState.TRACKING
+                    return
+                }
 
                 val pointerIdx = event.findPointerIndex(pointerId)
                 if (pointerIdx == -1) {
@@ -68,14 +81,14 @@ class TouchEventParser(
                     pointerId = newId
                     visualPointerId = newId
                     lastPointerX = newX
-                    lastPointerY = event.getY(actionIndex)
+                    lastPointerY = newY
                     state = TouchState.TRACKING
                     return
                 }
 
-                val currentPointerX = event.getX(pointerIdx)
+                val curPointerX = event.getX(pointerIdx)
 
-                // Check for simultaneous initial touches within 25ms: center-most finger wins as pointer
+                // Simultaneous initial touches check within 25ms: center-most finger wins as pointer
                 if (state == TouchState.TRACKING && leftClickFingerId == -1 && rightClickFingerId == -1 && (event.eventTime - pointerDownTime) < 25) {
                     if (event.pointerCount >= 3) {
                         val touches = (0 until 3).map { idx ->
@@ -92,43 +105,41 @@ class TouchEventParser(
                 }
 
                 // Dual-slot independent click assignment
-                if (newX < currentPointerX) {
+                if (newX < curPointerX) {
                     // Touch is on the LEFT of the pointer
                     if (leftClickFingerId == -1) {
-                        // First touch on left: trigger Left Click DOWN
                         leftClickFingerId = newId
                         visualLeftId = newId
                         sender.sendLeftClick("DOWN")
                     }
-                    // Additional finger on the left side is ignored (stays inert [FINGER])
                 } else {
                     // Touch is on the RIGHT of the pointer
                     if (rightClickFingerId == -1) {
-                        // First touch on right: trigger Right Click DOWN
                         rightClickFingerId = newId
                         visualRightId = newId
                         sender.sendRightClick("DOWN")
                     }
-                    // Additional finger on the right side is ignored (stays inert [FINGER])
                 }
             }
 
             MotionEvent.ACTION_MOVE -> {
-                val pointerIdx = event.findPointerIndex(pointerId)
-                if (pointerIdx != -1) {
-                    val currentX = event.getX(pointerIdx)
-                    val currentY = event.getY(pointerIdx)
+                if (pointerId != -1) {
+                    val pointerIdx = event.findPointerIndex(pointerId)
+                    if (pointerIdx != -1) {
+                        val currentX = event.getX(pointerIdx)
+                        val currentY = event.getY(pointerIdx)
 
-                    val rawDx = currentX - lastPointerX
-                    val rawDy = currentY - lastPointerY
+                        val rawDx = currentX - lastPointerX
+                        val rawDy = currentY - lastPointerY
 
-                    val dx = (rawDx * speedMultiplier).roundToInt()
-                    val dy = (rawDy * speedMultiplier).roundToInt()
+                        val dx = (rawDx * speedMultiplier).roundToInt()
+                        val dy = (rawDy * speedMultiplier).roundToInt()
 
-                    if (dx != 0 || dy != 0) {
-                        sender.sendMove(dx, dy)
-                        lastPointerX = currentX
-                        lastPointerY = currentY
+                        if (dx != 0 || dy != 0) {
+                            sender.sendMove(dx, dy)
+                            lastPointerX = currentX
+                            lastPointerY = currentY
+                        }
                     }
                 }
             }
@@ -141,25 +152,33 @@ class TouchEventParser(
                     sender.sendLeftClick("UP")
                     leftClickFingerId = -1
                     visualLeftId = -1
+                    if (pointerId == -1 && rightClickFingerId == -1) {
+                        resetState()
+                    }
                 } else if (liftedId == rightClickFingerId) {
                     // Right click finger released
                     sender.sendRightClick("UP")
                     rightClickFingerId = -1
                     visualRightId = -1
+                    if (pointerId == -1 && leftClickFingerId == -1) {
+                        resetState()
+                    }
                 } else if (liftedId == pointerId) {
-                    // Pointer finger released while click finger(s) still down
-                    if (leftClickFingerId != -1) {
-                        sender.sendLeftClick("UP")
+                    // Pointer finger lifted!
+                    if (leftClickFingerId != -1 || rightClickFingerId != -1) {
+                        // CLUTCHING / REPOSITIONING: A click is currently held down!
+                        // Do NOT release the click(s). Allow the user to reposition the pointer.
+                        pointerId = -1
+                        visualPointerId = -1
+                    } else {
+                        // No click was held, normal release
+                        resetState()
                     }
-                    if (rightClickFingerId != -1) {
-                        sender.sendRightClick("UP")
-                    }
-                    resetState()
                 }
             }
 
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                // All touches released
+                // All touches lifted from screen
                 if (leftClickFingerId != -1) {
                     sender.sendLeftClick("UP")
                 }

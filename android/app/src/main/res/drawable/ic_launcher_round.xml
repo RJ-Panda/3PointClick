@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    
+    <!-- White Circular Dice Background -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M 54,54 m -48,0 a 48,48 0 1,0 96,0 a 48,48 0 1,0 -96,0" />
+
+    <!-- Subtle Inner Border -->
+    <path
+        android:strokeColor="#E0E6ED"
+        android:strokeWidth="1.5"
+        android:pathData="M 54,54 m -48,0 a 48,48 0 1,0 96,0 a 48,48 0 1,0 -96,0" />
+
+    <!-- Dice Face 3: Top-Left Dot -->
+    <path
+        android:fillColor="#1E232E"
+        android:pathData="M 34,34 m -8.5,0 a 8.5,8.5 0 1,0 17,0 a 8.5,8.5 0 1,0 -17,0" />
+
+    <!-- Dice Face 3: Center Dot -->
+    <path
+        android:fillColor="#1E232E"
+        android:pathData="M 54,54 m -8.5,0 a 8.5,8.5 0 1,0 17,0 a 8.5,8.5 0 1,0 -17,0" />
+
+    <!-- Dice Face 3: Bottom-Right Dot -->
+    <path
+        android:fillColor="#1E232E"
+        android:pathData="M 74,74 m -8.5,0 a 8.5,8.5 0 1,0 17,0 a 8.5,8.5 0 1,0 -17,0" />
+</vector>
